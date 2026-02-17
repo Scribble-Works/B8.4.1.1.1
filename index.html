@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boundary Breaker: Data Detective</title>
+    <link href="https://fonts.googleapis.com/css2?family=Short+Stack&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper: #fffef0;
+            --ink: #2d3436;
+            --pencil: #636e72;
+            --highlighter: #55efc4;
+            --error: #fab1a0;
+        }
+
+        body {
+            font-family: 'Short Stack', cursive;
+            background-color: #f0f2f5;
+            background-image: linear-gradient(0deg, #ccc 1px, transparent 1px), linear-gradient(90deg, #ccc 1px, transparent 1px);
+            background-size: 30px 30px;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0;
+        }
+
+        img { float: left; top: 20px; left: 20px; }
+
+        #game-card {
+            background: var(--paper); padding: 30px; width: 90%; max-width: 500px;
+            border: 4px solid var(--ink); border-radius: 10px 100px 10px 100px / 100px 10px 100px 10px;
+            box-shadow: 12px 12px 0px var(--pencil); text-align: center; position: relative;
+        }
+
+        #indicator { width: 25px; height: 25px; border: 2px solid var(--ink); border-radius: 50%; margin: 0 auto 10px; background: white; transition: 0.3s; }
+        .correct { background: var(--highlighter) !important; box-shadow: 0 0 15px var(--highlighter); }
+        .wrong { background: var(--error) !important; box-shadow: 0 0 15px var(--error); }
+
+        .scenario-box { font-size: 1.2rem; margin: 20px 0; padding: 20px; border: 2px dashed var(--ink); background: #fff; min-height: 100px; display: flex; align-items: center; justify-content: center; }
+
+        select {
+            font-family: 'Short Stack', cursive;
+            font-size: 1.1rem; padding: 10px; border: 3px solid var(--ink); border-radius: 8px;
+            background: transparent; width: 100%; margin-bottom: 20px; cursor: pointer;
+        }
+
+        button { background: var(--ink); color: white; padding: 12px 40px; font-family: 'Short Stack', cursive; font-size: 1.2rem; border: none; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #444; transform: scale(1.05); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+
+<div id="game-card">
+    <div id="game-ui">
+        <img src="asset/photo_2026-02-10_07-43-14-removebg-preview.png" alt="Logo" height="50">
+        <h1>Data Detective</h1>
+        <p style="margin:0; font-size: 0.8rem; color: var(--pencil);">B8.4.1.1.1 Identify types of given data including numerical, categorical, ungrouped and grouped data</p>
+        <div id="indicator"></div>
+        <div style="font-weight: bold; margin-bottom: 10px;">Evidence: <span id="q-num">1</span>/6</div>
+
+        <div class="scenario-box" id="scenario">Analyzing evidence...</div>
+
+        <select id="user-choice">
+            <option value="" disabled selected>Identify the Data Type...</option>
+            <option value="cat">Categorical (Labels/Qualities)</option>
+            <option value="num">Numerical (Measurement/Counts)</option>
+            <option value="grp">Grouped (Ranges/Classes)</option>
+            <option value="ung">Ungrouped (Raw/Individual)</option>
+        </select>
+
+        <button onclick="check()">Classify Evidence</button>
+        <div id="feedback" style="margin-top: 15px; height: 30px; font-weight: bold;"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <div id="trophy" style="font-size: 4rem;">🔍</div>
+        <h1 id="final-title">Lead Analyst</h1>
+        <p id="final-msg" style="margin-bottom: 20px; color: var(--pencil);"></p>
+        <p style="font-size: 2.5rem; margin: 10px 0;">Score: <span id="final-score"></span>/6</p>
+        <button onclick="location.reload()">New Case File</button>
+    </div>
+</div>
+
+<script>
+    let current = 1;
+    let score = 0;
+    let correctAnswer = "";
+    let audioCtx;
+
+    const scenarios = [
+        { q: "A list of students' favorite colors.", a: "cat" },
+        { q: "A list of heights measured in cm: 150, 162, 148.", a: "num" },
+        { q: "Test scores raw list: 12, 14, 12, 19, 20.", a: "ung" },
+        { q: "A table showing weights in groups: 40-49kg, 50-59kg.", a: "grp" },
+        { q: "The number of cars in a parking lot.", a: "num" },
+        { q: "Survey results for 'Brand of Phone used'.", a: "cat" }
+    ];
+
+    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    
+    function playTone(freq, type = 'sine') {
+        initAudio();
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    function generate() {
+        if (current > scenarios.length) { showResults(); return; }
+        const item = scenarios[current - 1];
+        document.getElementById('scenario').innerText = item.q;
+        correctAnswer = item.a;
+        document.getElementById('q-num').innerText = current;
+        document.getElementById('indicator').className = "";
+        document.getElementById('user-choice').value = "";
+    }
+
+    function check() {
+        initAudio();
+        const choice = document.getElementById('user-choice').value;
+        const fb = document.getElementById('feedback');
+        const ind = document.getElementById('indicator');
+
+        if (!choice) return;
+
+        if (choice === correctAnswer) {
+            score++; ind.className = "correct";
+            fb.innerText = "Evidence Sorted!"; fb.style.color = "var(--highlighter)";
+            playTone(523.25);
+        } else {
+            ind.className = "wrong";
+            fb.innerText = "Misfiled! Check the definitions."; fb.style.color = "var(--error)";
+            playTone(200, 'sawtooth');
+        }
+
+        current++;
+        setTimeout(() => { fb.innerText = ""; generate(); }, 1800);
+    }
+
+    function showResults() {
+        document.getElementById('game-ui').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+        const title = document.getElementById('final-title');
+        const msg = document.getElementById('final-msg');
+
+        if (score === 6) {
+            title.innerText = "Data Mastermind";
+            msg.innerText = "Your classification skills are beyond reproach! Perfect investigation.";
+            document.getElementById('trophy').innerText = "⭐";
+            playTone(523); playTone(659); playTone(783);
+        } else if (score >= 4) {
+            title.innerText = "Junior Researcher";
+            msg.innerText = "Good work! You have a solid grasp on how to organize data.";
+            document.getElementById('trophy').innerText = "📑";
+        } else {
+            title.innerText = "Apprentice Clerk";
+            msg.innerText = "Keep studying. Numerical is for counting, Categorical is for naming!";
+            document.getElementById('trophy').innerText = "✏️";
+        }
+    }
+    generate();
+</script>
+</body>
+</html>
